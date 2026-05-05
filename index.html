@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบบันทึกทรัพย์สิน — วท.รัชต์ภาคย์</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --navy:#0f2356;--navy2:#1a3a7e;--navy3:#2653b0;
+  --teal:#0d8a7c;--teal2:#11b0a0;
+  --gold:#e8a020;--gold2:#ffc843;
+  --red:#c0392b;--red2:#e74c3c;
+  --bg:#eef1f8;--surface:#ffffff;--surface2:#f5f7fc;
+  --border:#d6ddf0;--text:#1a2240;--muted:#6b7799;
+  --shadow:0 2px 12px rgba(15,35,86,.10);
+  --shadow-lg:0 8px 32px rgba(15,35,86,.16);
+  --sidebar:260px;--topbar:62px;--r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+
+/* SIDEBAR */
+#sidebar{position:fixed;top:0;left:0;bottom:0;width:var(--sidebar);background:var(--navy);display:flex;flex-direction:column;z-index:200;box-shadow:4px 0 24px rgba(0,0,0,.22)}
+.sb-head{padding:22px 20px 18px;background:linear-gradient(160deg,#081840 0%,var(--navy) 100%);border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:14px}
+.sb-logo{width:52px;height:52px;border-radius:12px;background:white;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;padding:3px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.sb-logo img{width:100%;height:100%;object-fit:contain}
+.sb-title h1{font-family:'Prompt',sans-serif;font-size:14px;font-weight:600;color:#e8d98a;line-height:1.3}
+.sb-title p{font-size:10.5px;color:rgba(255,255,255,.45);margin-top:2px}
+.sb-user{margin:14px 12px 6px;background:rgba(255,255,255,.07);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:background .2s;border:1px solid rgba(255,255,255,.08)}
+.sb-user:hover{background:rgba(255,255,255,.12)}
+.sb-user-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--teal) 0%,var(--navy3) 100%);display:flex;align-items:center;justify-content:center;font-size:15px;color:white;flex-shrink:0;font-weight:700}
+.sb-user-info h4{font-size:12.5px;font-weight:600;color:white}
+.sb-user-info p{font-size:10px;color:rgba(255,255,255,.4);margin-top:1px}
+.sb-section{padding:16px 20px 6px;font-size:9.5px;font-weight:700;letter-spacing:1.8px;color:rgba(255,255,255,.3);text-transform:uppercase}
+.nav{list-style:none;padding:0 10px}
+.nav li{margin:1px 0}
+.nav-link{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;cursor:pointer;color:rgba(255,255,255,.65);font-size:13.5px;font-weight:500;transition:all .2s;position:relative}
+.nav-link i{width:18px;text-align:center;font-size:14px;transition:transform .2s}
+.nav-link:hover{background:rgba(255,255,255,.09);color:rgba(255,255,255,.9)}
+.nav-link:hover i{transform:translateX(2px)}
+.nav-link.active{background:rgba(255,255,255,.13);color:var(--gold2);font-weight:600}
+.nav-link.active::before{content:'';position:absolute;left:-10px;top:50%;transform:translateY(-50%);width:4px;height:60%;background:var(--gold2);border-radius:0 4px 4px 0}
+.sb-badge{background:var(--teal);color:white;font-size:9px;font-weight:700;padding:1px 6px;border-radius:10px;margin-left:auto}
+.sb-footer{margin-top:auto;padding:14px 18px;border-top:1px solid rgba(255,255,255,.07);font-size:10px;color:rgba(255,255,255,.25);text-align:center;line-height:1.6}
+
+/* TOPBAR */
+#topbar{position:fixed;top:0;left:var(--sidebar);right:0;height:var(--topbar);background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:100;box-shadow:0 2px 8px rgba(15,35,86,.06)}
+.tb-title{font-family:'Prompt',sans-serif;font-size:17px;font-weight:600;color:var(--navy)}
+.tb-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.tb-actions{display:flex;align-items:center;gap:10px}
+
+/* DB INDICATOR */
+.db-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;background:#e0f5f3;color:#0d6e60;font-size:11.5px;font-weight:600;border:1px solid #b2e8e3}
+.db-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(1.3)}}
+
+/* MAIN */
+#main{margin-left:var(--sidebar);padding-top:var(--topbar);min-height:100vh}
+#content{padding:24px 28px}
+.page{display:none;animation:fadeUp .25s ease}
+.page.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:22px}
+.stat{background:var(--surface);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow);display:flex;align-items:center;gap:16px;border-top:3px solid transparent;transition:transform .2s,box-shadow .2s;position:relative;overflow:hidden}
+.stat:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+.stat.navy{border-top-color:var(--navy3)}.stat.teal{border-top-color:var(--teal)}
+.stat.gold{border-top-color:var(--gold)}.stat.red{border-top-color:var(--red2)}
+.stat.purple{border-top-color:#7c3aed}
+.stat-ico{width:46px;height:46px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px}
+.stat.navy .stat-ico{background:#e8edf8;color:var(--navy3)}.stat.teal .stat-ico{background:#e0f5f3;color:var(--teal)}
+.stat.gold .stat-ico{background:#fdf3e0;color:var(--gold)}.stat.red .stat-ico{background:#fce9e8;color:var(--red2)}
+.stat.purple .stat-ico{background:#f0ebff;color:#7c3aed}
+.stat-num{font-family:'Prompt',sans-serif;font-size:26px;font-weight:700;color:var(--text);line-height:1}
+.stat-lbl{font-size:11.5px;color:var(--muted);margin-top:4px}
+
+/* CARD */
+.card{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;margin-bottom:18px}
+.card-hd{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:linear-gradient(90deg,var(--surface2) 0%,var(--surface) 100%)}
+.card-title{font-family:'Prompt',sans-serif;font-size:14px;font-weight:600;color:var(--navy);display:flex;align-items:center;gap:8px}
+.card-title i{color:var(--navy3)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 18px;border-radius:8px;border:none;cursor:pointer;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;transition:all .2s;white-space:nowrap}
+.btn-navy{background:var(--navy);color:white}.btn-navy:hover{background:var(--navy2);box-shadow:0 4px 14px rgba(15,35,86,.3)}
+.btn-teal{background:var(--teal);color:white}.btn-teal:hover{background:var(--teal2);box-shadow:0 4px 14px rgba(13,138,124,.3)}
+.btn-gold{background:var(--gold);color:white}.btn-gold:hover{background:var(--gold2);color:var(--navy)}
+.btn-red{background:var(--red);color:white}.btn-red:hover{background:var(--red2)}
+.btn-ghost{background:transparent;color:var(--navy);border:1.5px solid var(--border)}.btn-ghost:hover{background:var(--surface2)}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:7px}
+.btn-icon{padding:7px 9px;border-radius:7px}
+
+/* FILTER BAR */
+.filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.search-wrap{display:flex;align-items:center;gap:8px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;padding:7px 12px;transition:border-color .2s}
+.search-wrap:focus-within{border-color:var(--navy3);background:white}
+.search-wrap i{color:var(--muted);font-size:13px}
+.search-wrap input{border:none;background:none;outline:none;font-family:'Sarabun',sans-serif;font-size:13px;width:210px;color:var(--text)}
+.fselect{border:1.5px solid var(--border);border-radius:8px;padding:7px 10px;font-family:'Sarabun',sans-serif;font-size:13px;color:var(--text);background:var(--bg);outline:none;cursor:pointer}
+.fselect:focus{border-color:var(--navy3)}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--surface2);padding:11px 14px;text-align:left;font-weight:700;color:var(--navy);font-size:12px;border-bottom:2px solid var(--border);white-space:nowrap;position:sticky;top:0}
+tbody tr{border-bottom:1px solid #eef1f8;transition:background .15s}
+tbody tr:hover{background:#f5f8ff}
+tbody td{padding:10px 14px;vertical-align:middle}
+.asset-name{font-weight:600;color:var(--text);font-size:13px}
+.asset-sub{font-size:11px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:4px}
+.id-chip{font-size:11px;background:var(--surface2);color:var(--navy3);padding:2px 8px;border-radius:5px;font-family:monospace;border:1px solid var(--border)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:600}
+.badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7}
+.b-active{background:#e0f7f4;color:#0d6e60}.b-broken{background:#fff3e0;color:#b05a00}
+.b-disposed{background:#fce9e8;color:#b71c1c}.b-good{background:#e8f5e9;color:#2e7d32}
+.b-fair{background:#fff8e1;color:#bf8a00}.b-poor{background:#fce9e8;color:#c62828}
+
+/* PAGINATION */
+.pager{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);flex-wrap:wrap;gap:8px}
+.pager-btns{display:flex;gap:4px}
+.pager-btn{width:32px;height:32px;border-radius:7px;border:1.5px solid var(--border);background:white;cursor:pointer;font-size:12.5px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.pager-btn:hover{background:var(--surface2);border-color:var(--navy3)}
+.pager-btn.active{background:var(--navy);color:white;border-color:var(--navy)}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.form-grid .full{grid-column:1/-1}
+.fg{display:flex;flex-direction:column;gap:6px}
+.flabel{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.5px;text-transform:uppercase}
+.flabel .req{color:var(--red2)}
+.finput,.fselect2,.ftextarea{padding:10px 13px;border:1.5px solid var(--border);border-radius:8px;font-family:'Sarabun',sans-serif;font-size:14px;color:var(--text);outline:none;transition:border-color .2s,box-shadow .2s;background:white}
+.finput:focus,.fselect2:focus,.ftextarea:focus{border-color:var(--navy3);box-shadow:0 0 0 3px rgba(26,58,126,.1)}
+.ftextarea{resize:vertical;min-height:80px}
+.finput::placeholder{color:#aab3cc}
+.form-section{padding:18px 24px;border-bottom:1px dashed var(--border)}
+.form-section:last-child{border-bottom:none}
+.form-section-title{font-family:'Prompt',sans-serif;font-size:13px;font-weight:600;color:var(--navy3);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.form-foot{padding:16px 24px;background:var(--surface2);border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+.img-drop{border:2px dashed var(--border);border-radius:8px;padding:18px;text-align:center;cursor:pointer;transition:all .2s;color:var(--muted);font-size:13px}
+.img-drop:hover{border-color:var(--navy3);background:#f5f8ff;color:var(--navy)}
+.img-drop i{font-size:26px;display:block;margin-bottom:6px;color:var(--navy3)}
+.img-preview{width:100%;max-height:160px;object-fit:contain;border-radius:8px;border:1px solid var(--border);display:none;margin-top:8px}
+
+/* MODAL */
+.overlay{display:none;position:fixed;inset:0;background:rgba(10,20,50,.5);z-index:400;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.overlay.open{display:flex;animation:fadeUp .2s}
+.modal{background:white;border-radius:14px;width:min(680px,95vw);max-height:92vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.28)}
+.modal-hd{padding:20px 24px;background:linear-gradient(120deg,var(--navy) 0%,var(--navy3) 100%);border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:space-between}
+.modal-hd-title{font-family:'Prompt',sans-serif;font-size:16px;font-weight:600;color:white;display:flex;align-items:center;gap:10px}
+.modal-hd-title i{color:var(--gold2)}
+.modal-close{width:32px;height:32px;border-radius:50%;border:none;background:rgba(255,255,255,.15);color:white;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:background .2s}
+.modal-close:hover{background:rgba(255,255,255,.3)}
+.modal-body{padding:24px}
+.modal-foot{padding:16px 24px;background:#fafbff;border-top:1px solid var(--border);border-radius:0 0 14px 14px;display:flex;justify-content:flex-end;gap:10px}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.di label{font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block}
+.di p{font-size:13.5px;color:var(--text);margin-top:4px;font-weight:500}
+
+/* PASSWORD MODAL */
+.pwd-box{text-align:center;padding:8px 0 4px}
+.pwd-box i{font-size:52px;color:var(--red2);margin-bottom:14px;display:block}
+.pwd-box h3{font-family:'Prompt',sans-serif;font-size:17px;font-weight:600;color:var(--text);margin-bottom:6px}
+.pwd-box p{font-size:13px;color:var(--muted);margin-bottom:20px}
+.pwd-input-wrap{position:relative;max-width:260px;margin:0 auto}
+.pwd-input-wrap input{width:100%;padding:11px 40px 11px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:15px;text-align:center;letter-spacing:4px;outline:none;font-family:'Sarabun',sans-serif;transition:border-color .2s}
+.pwd-input-wrap input:focus{border-color:var(--red2);box-shadow:0 0 0 3px rgba(192,57,43,.1)}
+.pwd-eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;color:var(--muted);font-size:15px}
+
+/* LOG */
+.log-item{display:flex;align-items:flex-start;gap:14px;padding:13px 20px;border-bottom:1px solid #f0f3fa}
+.log-dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.log-info h4{font-size:13px;font-weight:600;color:var(--text)}
+.log-info p{font-size:12px;color:var(--muted);margin-top:3px}
+
+/* CHARTS */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.chart-card{background:white;border-radius:var(--r);box-shadow:var(--shadow);padding:20px}
+.chart-card h3{font-family:'Prompt',sans-serif;font-size:13.5px;font-weight:600;color:var(--navy);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12px}
+.bar-lbl{min-width:130px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{flex:1;height:16px;background:var(--bg);border-radius:8px;overflow:hidden}
+.bar-fill{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--navy) 0%,var(--navy3) 100%);transition:width .6s ease}
+.bar-fill.teal{background:linear-gradient(90deg,var(--teal) 0%,var(--teal2) 100%)}
+.bar-val{min-width:28px;text-align:right;font-weight:700;color:var(--muted)}
+
+/* EMPTY */
+.empty{text-align:center;padding:52px 20px;color:var(--muted)}
+.empty i{font-size:54px;opacity:.2;display:block;margin-bottom:14px}
+.empty h3{font-size:15px;font-weight:600;margin-bottom:5px;color:var(--text)}
+
+/* TOAST */
+#toasts{position:fixed;bottom:22px;right:22px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{background:white;border-radius:10px;padding:13px 18px;box-shadow:0 8px 28px rgba(0,0,0,.16);display:flex;align-items:center;gap:12px;min-width:270px;font-size:13.5px;border-left:4px solid transparent;animation:toastIn .3s ease}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+.toast.s{border-color:var(--teal)}.toast.s i{color:var(--teal)}
+.toast.e{border-color:var(--red2)}.toast.e i{color:var(--red2)}
+.toast.i{border-color:var(--navy3)}.toast.i i{color:var(--navy3)}
+.toast.w{border-color:var(--gold)}.toast.w i{color:var(--gold)}
+
+/* LOADING */
+#loading{display:none;position:fixed;inset:0;background:rgba(255,255,255,.75);backdrop-filter:blur(3px);z-index:9000;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#loading.on{display:flex}
+.spin{width:46px;height:46px;border:4px solid var(--border);border-top-color:var(--navy3);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.sh-title{font-family:'Prompt',sans-serif;font-size:19px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:10px}
+.sh-title i{color:var(--navy3);font-size:18px}
+.strip{background:linear-gradient(120deg,var(--navy) 0%,var(--navy3) 60%,var(--teal) 100%);border-radius:var(--r);padding:18px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;color:white}
+.strip-text h2{font-family:'Prompt',sans-serif;font-size:16px;font-weight:600}
+.strip-text p{font-size:12px;opacity:.7;margin-top:3px}
+.strip-logo img{height:48px;opacity:.85;filter:brightness(0) invert(1)}
+
+.nav-link.nav-sync{color:#ffb347!important;border:1px dashed rgba(255,179,71,.25);margin-top:4px}
+.nav-link.nav-sync:hover{background:rgba(255,179,71,.12)!important;color:#ffd080!important;border-color:rgba(255,179,71,.5)}
+
+/* SYNC MODAL */
+.sync-log{background:#0d1117;border-radius:8px;padding:14px 16px;font-family:monospace;font-size:12px;color:#58d68d;max-height:240px;overflow-y:auto;line-height:1.7;margin-top:14px}
+.sync-log .err{color:#e74c3c}.sync-log .inf{color:#5dade2}.sync-log .warn{color:#f39c12}
+.sync-progress{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.sync-bar-wrap{background:#eef1f8;border-radius:8px;height:10px;overflow:hidden}
+.sync-bar{height:100%;background:linear-gradient(90deg,var(--teal) 0%,var(--teal2) 100%);border-radius:8px;transition:width .4s ease;width:0%}
+.sync-stat-row{display:flex;gap:16px;font-size:13px;flex-wrap:wrap}
+.sync-stat{display:flex;align-items:center;gap:6px;font-weight:600}
+.sync-stat i{font-size:14px}
+
+@media(max-width:900px){
+  :root{--sidebar:0px}
+  #sidebar{transform:translateX(-260px);width:260px;transition:transform .3s}
+  #sidebar.open{transform:none}
+  #main{margin-left:0}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .chart-grid{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+  .dg{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="sb-head">
+    <div class="sb-logo">
+      <img src="https://rtec.ac.th/images/logortec.png" alt="Logo"
+        onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 60 60%22><rect width=%2260%22 height=%2260%22 fill=%22%231a3a7e%22 rx=%228%22/><text x=%2230%22 y=%2238%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2224%22 font-family=%22Arial%22 font-weight=%22bold%22>R</text></svg>'">
+    </div>
+    <div class="sb-title">
+      <h1>วท.รัชต์ภาคย์</h1>
+      <p>ระบบจัดการทรัพย์สิน</p>
+    </div>
+  </div>
+
+  <div class="sb-user" onclick="setUser()">
+    <div class="sb-user-avatar" id="userAvatar">?</div>
+    <div class="sb-user-info">
+      <h4 id="userNameSb">ตั้งชื่อผู้ใช้งาน</h4>
+      <p>คลิกเพื่อเปลี่ยน</p>
+    </div>
+  </div>
+
+  <div class="sb-section">เมนูหลัก</div>
+  <ul class="nav">
+    <li><div class="nav-link active" onclick="goPage('dashboard')"><i class="fas fa-chart-pie"></i> ภาพรวม & สถิติ</div></li>
+    <li><div class="nav-link" onclick="goPage('assets')"><i class="fas fa-boxes-stacked"></i> รายการทรัพย์สิน</div></li>
+    <li><div class="nav-link" onclick="goPage('add')"><i class="fas fa-circle-plus"></i> เพิ่มทรัพย์สิน</div></li>
+  </ul>
+  <div class="sb-section" style="margin-top:8px">รายงาน</div>
+  <ul class="nav">
+    <li><div class="nav-link" onclick="goPage('log')"><i class="fas fa-clock-rotate-left"></i> บันทึกกิจกรรม</div></li>
+    <li><div class="nav-link" onclick="exportExcel()"><i class="fas fa-file-excel"></i> ดาวน์โหลด Excel</div></li>
+    <li><div class="nav-link" onclick="window.print()"><i class="fas fa-print"></i> พิมพ์รายงาน</div></li>
+    <li><div class="nav-link nav-sync" onclick="openSyncModal()"><i class="fas fa-rotate"></i> Sync Sheets → Supabase</div></li>
+  </ul>
+
+  <div class="sb-footer">
+    <div>วิทยาลัยเทคโนโลยีรัชต์ภาคย์</div>
+    <div>Powered by Supabase ⚡</div>
+  </div>
+</aside>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div>
+    <div class="tb-title" id="tbTitle">ภาพรวมทรัพย์สิน</div>
+    <div class="tb-sub">วิทยาลัยเทคโนโลยีรัชต์ภาคย์ — ระบบบันทึกทรัพย์สิน</div>
+  </div>
+  <div class="tb-actions">
+    <div class="db-pill"><div class="db-dot"></div> Supabase</div>
+    <button class="btn btn-teal btn-sm" onclick="goPage('add')"><i class="fas fa-plus"></i> เพิ่มทรัพย์สิน</button>
+    <button class="btn btn-gold btn-sm" onclick="exportExcel()"><i class="fas fa-file-excel"></i> Excel</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main"><div id="content">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="strip">
+    <div class="strip-text">
+      <h2>สวัสดีครับ ยินดีต้อนรับ</h2>
+      <p>ระบบบันทึกและติดตามทรัพย์สิน วิทยาลัยเทคโนโลยีรัชต์ภาคย์ &nbsp;⚡ ขับเคลื่อนด้วย Supabase</p>
+    </div>
+    <div class="strip-logo"><img src="https://rtec.ac.th/images/logortec.png" alt="logo" onerror="this.style.display='none'"></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat navy"><div class="stat-ico"><i class="fas fa-boxes-stacked"></i></div><div><div class="stat-num" id="sTotal">—</div><div class="stat-lbl">ทรัพย์สินทั้งหมด</div></div></div>
+    <div class="stat teal"><div class="stat-ico"><i class="fas fa-circle-check"></i></div><div><div class="stat-num" id="sActive">—</div><div class="stat-lbl">ใช้งานอยู่</div></div></div>
+    <div class="stat gold"><div class="stat-ico"><i class="fas fa-screwdriver-wrench"></i></div><div><div class="stat-num" id="sBroken">—</div><div class="stat-lbl">ชำรุด / ซ่อม</div></div></div>
+    <div class="stat red"><div class="stat-ico"><i class="fas fa-ban"></i></div><div><div class="stat-num" id="sDisposed">—</div><div class="stat-lbl">จำหน่ายแล้ว</div></div></div>
+    <div class="stat purple"><div class="stat-ico"><i class="fas fa-baht-sign"></i></div><div><div class="stat-num" id="sValue">—</div><div class="stat-lbl">มูลค่ารวม (บาท)</div></div></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card"><h3><i class="fas fa-tag" style="color:var(--navy3)"></i> จำแนกตามประเภท</h3><div id="catChart"></div></div>
+    <div class="chart-card"><h3><i class="fas fa-location-dot" style="color:var(--teal)"></i> จำแนกตามสถานที่</h3><div id="locChart"></div></div>
+  </div>
+</div>
+
+<!-- ASSETS LIST -->
+<div class="page" id="page-assets">
+  <div class="sh">
+    <div class="sh-title"><i class="fas fa-boxes-stacked"></i> รายการทรัพย์สิน</div>
+    <button class="btn btn-navy" onclick="goPage('add')"><i class="fas fa-plus"></i> เพิ่มใหม่</button>
+  </div>
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title"><i class="fas fa-list-ul"></i> รายการทั้งหมด &nbsp;<span class="speed-note"><i class="fas fa-bolt"></i> Supabase</span></div>
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <i class="fas fa-magnifying-glass"></i>
+          <input type="text" id="q" placeholder="ค้นหา รหัส, ชื่อ, สถานที่..." oninput="debounceSearch()">
+        </div>
+        <select class="fselect" id="fStatus" onchange="loadAssets()">
+          <option value="all">ทุกสถานะ</option>
+          <option value="ใช้งาน">ใช้งาน</option>
+          <option value="ชำรุด">ชำรุด</option>
+          <option value="จำหน่ายแล้ว">จำหน่ายแล้ว</option>
+        </select>
+        <select class="fselect" id="fCat" onchange="loadAssets()">
+          <option value="all">ทุกประเภท</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" onclick="loadAssets()"><i class="fas fa-arrows-rotate"></i></button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>รหัส</th><th>ชื่ออุปกรณ์</th><th>ประเภท</th>
+            <th>สถานที่</th><th>ราคา (฿)</th><th>วันที่ได้มา</th>
+            <th>สภาพ</th><th>สถานะ</th><th>ผู้บันทึก</th><th>จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="11"><div class="empty"><i class="fas fa-spinner fa-spin"></i><h3>กำลังโหลด...</h3></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span id="pgInfo">—</span>
+      <div class="pager-btns" id="pgBtns"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT FORM -->
+<div class="page" id="page-add">
+  <div class="sh">
+    <div class="sh-title" id="formHeading"><i class="fas fa-circle-plus"></i> เพิ่มทรัพย์สินใหม่</div>
+    <button class="btn btn-ghost btn-sm" onclick="goPage('assets')"><i class="fas fa-arrow-left"></i> กลับรายการ</button>
+  </div>
+  <div class="card">
+    <div class="form-section">
+      <div class="form-section-title"><i class="fas fa-info-circle"></i> ข้อมูลพื้นฐาน</div>
+      <div class="form-grid">
+        <div class="fg"><label class="flabel">ชื่ออุปกรณ์ <span class="req">*</span></label><input class="finput" id="f_name" placeholder="เช่น โต๊ะทำงาน, คอมพิวเตอร์"></div>
+        <div class="fg"><label class="flabel">ประเภท <span class="req">*</span></label><select class="fselect2" id="f_cat"></select></div>
+        <div class="fg"><label class="flabel">ได้มาจาก</label><input class="finput" id="f_source" placeholder="เช่น งบดำเนินงาน 2568, บริษัท ABC"></div>
+        <div class="fg"><label class="flabel">ราคา (บาท)</label><input class="finput" type="number" id="f_price" placeholder="0.00" min="0" step="0.01"></div>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title"><i class="fas fa-map-location-dot"></i> สถานที่ & วันที่</div>
+      <div class="form-grid">
+        <div class="fg"><label class="flabel">ใช้ที่ไหน / แผนก / ห้อง <span class="req">*</span></label><input class="finput" id="f_loc" placeholder="เช่น ห้องผู้อำนวยการ, ห้องคอมพิวเตอร์ 1"></div>
+        <div class="fg"><label class="flabel">วันที่ได้มา</label><input class="finput" type="date" id="f_date"></div>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title"><i class="fas fa-shield-check"></i> สภาพ & สถานะ</div>
+      <div class="form-grid">
+        <div class="fg"><label class="flabel">สภาพ</label><select class="fselect2" id="f_cond"><option value="ดี">ดี</option><option value="พอใช้">พอใช้</option><option value="ชำรุด">ชำรุด</option></select></div>
+        <div class="fg"><label class="flabel">สถานะ</label><select class="fselect2" id="f_status"><option value="ใช้งาน">ใช้งาน</option><option value="ชำรุด">ชำรุด / รอซ่อม</option><option value="จำหน่ายแล้ว">จำหน่ายแล้ว</option></select></div>
+        <div class="fg"><label class="flabel">ผู้รับผิดชอบ</label><input class="finput" id="f_resp" placeholder="ชื่อผู้ดูแลอุปกรณ์"></div>
+        <div class="fg"><label class="flabel">ผู้บันทึก</label><input class="finput" id="f_rec" placeholder="ชื่อผู้บันทึก"></div>
+        <div class="fg full"><label class="flabel">หมายเหตุ</label><textarea class="ftextarea" id="f_notes" placeholder="รายละเอียดเพิ่มเติม..."></textarea></div>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title"><i class="fas fa-paperclip"></i> รูปภาพ & เอกสาร</div>
+      <div class="form-grid">
+        <div class="fg">
+          <label class="flabel">อัปโหลดรูปภาพ</label>
+          <div class="img-drop" onclick="document.getElementById('f_img').click()"><i class="fas fa-image"></i>คลิกเพื่อเลือกรูปภาพ (JPG, PNG ≤ 5 MB)</div>
+          <input type="file" id="f_img" accept="image/*" style="display:none" onchange="previewImg(this)">
+          <img id="imgPreview" class="img-preview" alt="">
+          <input type="hidden" id="f_imgUrl">
+        </div>
+        <div class="fg">
+          <label class="flabel">URL เอกสารอ้างอิง</label>
+          <input class="finput" id="f_doc" placeholder="https://drive.google.com/...">
+          <div style="font-size:11px;color:var(--muted);margin-top:5px"><i class="fas fa-info-circle"></i> ลิ้งก์ใบเสร็จ/ใบส่งของจาก Google Drive</div>
+        </div>
+      </div>
+    </div>
+    <div class="form-foot">
+      <button class="btn btn-ghost" onclick="resetForm()"><i class="fas fa-rotate-left"></i> ล้างข้อมูล</button>
+      <button class="btn btn-teal" onclick="saveAsset()"><i class="fas fa-floppy-disk"></i> บันทึกทรัพย์สิน</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOG -->
+<div class="page" id="page-log">
+  <div class="sh">
+    <div class="sh-title"><i class="fas fa-clock-rotate-left"></i> บันทึกกิจกรรม</div>
+    <button class="btn btn-ghost btn-sm" onclick="loadLog()"><i class="fas fa-arrows-rotate"></i> รีเฟรช</button>
+  </div>
+  <div class="card">
+    <div class="card-hd"><div class="card-title"><i class="fas fa-history"></i> ประวัติการดำเนินการล่าสุด</div></div>
+    <div id="logWrap"></div>
+  </div>
+</div>
+
+</div></div><!-- /content /main -->
+
+<!-- DETAIL MODAL -->
+<div class="overlay" id="modalDetail">
+  <div class="modal">
+    <div class="modal-hd"><div class="modal-hd-title"><i class="fas fa-circle-info"></i> รายละเอียดทรัพย์สิน</div><button class="modal-close" onclick="closeOverlay('modalDetail')"><i class="fas fa-xmark"></i></button></div>
+    <div class="modal-body" id="detailBody"></div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="closeOverlay('modalDetail')">ปิด</button><button class="btn btn-navy" id="detailEditBtn"><i class="fas fa-pen"></i> แก้ไข</button></div>
+  </div>
+</div>
+
+<!-- DELETE PASSWORD MODAL -->
+<div class="overlay" id="modalPwd">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-hd"><div class="modal-hd-title"><i class="fas fa-lock"></i> ยืนยันการจำหน่ายทรัพย์สิน</div><button class="modal-close" onclick="closeOverlay('modalPwd')"><i class="fas fa-xmark"></i></button></div>
+    <div class="modal-body">
+      <div class="pwd-box">
+        <i class="fas fa-triangle-exclamation"></i>
+        <h3 id="pwdAssetName">ยืนยันการจำหน่าย</h3>
+        <p>กรุณาใส่รหัสผ่านเพื่อยืนยัน<br>การดำเนินการนี้ไม่สามารถยกเลิกได้</p>
+        <div class="pwd-input-wrap">
+          <input type="password" id="pwdInput" placeholder="รหัสผ่าน" maxlength="20">
+          <span class="pwd-eye" onclick="togglePwd()"><i class="fas fa-eye" id="pwdEye"></i></span>
+        </div>
+        <div id="pwdErr" style="color:var(--red2);font-size:12.5px;margin-top:10px;min-height:18px"></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="closeOverlay('modalPwd')">ยกเลิก</button><button class="btn btn-red" onclick="confirmDelete()"><i class="fas fa-trash"></i> ยืนยันจำหน่าย</button></div>
+  </div>
+</div>
+
+<!-- SYNC MODAL -->
+<div class="overlay" id="modalSync">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-hd" style="background:linear-gradient(120deg,#0d4a3a 0%,#0d8a7c 100%)">
+      <div class="modal-hd-title"><i class="fas fa-rotate" style="color:#6ee7b7"></i> Sync Google Sheets → Supabase</div>
+      <button class="modal-close" onclick="closeSyncModal()"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="syncBody">
+
+      <!-- STEP 1: PASSWORD -->
+      <div id="syncStep1">
+        <div style="text-align:center;padding:8px 0 16px">
+          <i class="fas fa-database" style="font-size:46px;color:var(--teal);margin-bottom:12px;display:block"></i>
+          <h3 style="font-family:'Prompt',sans-serif;font-size:16px;font-weight:600;margin-bottom:6px">ซิงค์ข้อมูลจาก Google Sheets</h3>
+          <p style="font-size:13px;color:var(--muted);line-height:1.6">ระบบจะดึงข้อมูลทรัพย์สินทั้งหมดจาก Google Sheets<br>แล้ว Upsert เข้า Supabase (เพิ่มใหม่หรืออัปเดตรายการเดิม)<br><strong style="color:var(--navy)">ข้อมูลเดิมใน Supabase จะไม่ถูกลบ</strong></p>
+        </div>
+
+        <div style="background:var(--surface2);border-radius:8px;padding:14px 16px;margin-bottom:18px;font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:6px">
+          <div><i class="fas fa-check-circle" style="color:var(--teal)"></i> &nbsp;รหัสที่มีอยู่แล้วใน Supabase → <strong>อัปเดตข้อมูล</strong></div>
+          <div><i class="fas fa-check-circle" style="color:var(--teal)"></i> &nbsp;รหัสที่ยังไม่มีใน Supabase → <strong>เพิ่มใหม่</strong></div>
+          <div><i class="fas fa-info-circle" style="color:var(--navy3)"></i> &nbsp;ใช้เวลาประมาณ 5-30 วินาที ขึ้นอยู่กับจำนวนข้อมูล</div>
+        </div>
+
+        <div style="text-align:center">
+          <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:8px">รหัสผ่านยืนยัน</label>
+          <div class="pwd-input-wrap" style="margin:0 auto">
+            <input type="password" id="syncPwd" placeholder="ใส่รหัสผ่าน" maxlength="20"
+              style="width:100%;padding:11px 40px 11px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:15px;text-align:center;letter-spacing:4px;outline:none;font-family:'Sarabun',sans-serif;transition:border-color .2s"
+              onkeydown="if(event.key==='Enter') startSync()">
+            <span class="pwd-eye" onclick="toggleSyncPwd()"><i class="fas fa-eye" id="syncPwdEye"></i></span>
+          </div>
+          <div id="syncPwdErr" style="color:var(--red2);font-size:12.5px;margin-top:8px;min-height:18px"></div>
+        </div>
+      </div>
+
+      <!-- STEP 2: PROGRESS -->
+      <div id="syncStep2" style="display:none">
+        <div style="text-align:center;margin-bottom:16px">
+          <i class="fas fa-rotate fa-spin" style="font-size:36px;color:var(--teal);margin-bottom:10px;display:block"></i>
+          <h3 style="font-family:'Prompt',sans-serif;font-size:15px;font-weight:600" id="syncStatusText">กำลัง Sync...</h3>
+        </div>
+        <div class="sync-progress">
+          <div class="sync-bar-wrap"><div class="sync-bar" id="syncBar"></div></div>
+          <div class="sync-stat-row">
+            <div class="sync-stat"><i class="fas fa-list" style="color:var(--navy3)"></i> <span id="syncTotal">0</span> รายการทั้งหมด</div>
+            <div class="sync-stat"><i class="fas fa-circle-check" style="color:var(--teal)"></i> <span id="syncOk">0</span> สำเร็จ</div>
+            <div class="sync-stat"><i class="fas fa-circle-xmark" style="color:var(--red2)"></i> <span id="syncErr">0</span> ผิดพลาด</div>
+          </div>
+        </div>
+        <div class="sync-log" id="syncLog"><span class="inf">⏳ กำลังเชื่อมต่อ Google Sheets...</span></div>
+      </div>
+
+      <!-- STEP 3: RESULT -->
+      <div id="syncStep3" style="display:none">
+        <div style="text-align:center;padding:8px 0 16px">
+          <i class="fas fa-circle-check" id="syncResultIcon" style="font-size:52px;color:var(--teal);margin-bottom:12px;display:block"></i>
+          <h3 style="font-family:'Prompt',sans-serif;font-size:17px;font-weight:600;margin-bottom:6px" id="syncResultTitle">Sync สำเร็จ!</h3>
+          <p style="font-size:13px;color:var(--muted)" id="syncResultMsg"></p>
+        </div>
+        <div class="sync-stat-row" style="justify-content:center;gap:24px;margin-bottom:14px">
+          <div class="sync-stat" style="flex-direction:column;align-items:center;gap:4px">
+            <span style="font-size:28px;font-weight:700;font-family:'Prompt',sans-serif;color:var(--navy)" id="r_total">0</span>
+            <span style="font-size:11px;color:var(--muted)">รายการทั้งหมด</span>
+          </div>
+          <div class="sync-stat" style="flex-direction:column;align-items:center;gap:4px">
+            <span style="font-size:28px;font-weight:700;font-family:'Prompt',sans-serif;color:var(--teal)" id="r_ok">0</span>
+            <span style="font-size:11px;color:var(--muted)">Sync สำเร็จ</span>
+          </div>
+          <div class="sync-stat" style="flex-direction:column;align-items:center;gap:4px">
+            <span style="font-size:28px;font-weight:700;font-family:'Prompt',sans-serif;color:var(--red2)" id="r_err">0</span>
+            <span style="font-size:11px;color:var(--muted)">ผิดพลาด</span>
+          </div>
+        </div>
+        <div class="sync-log" id="syncLog3"></div>
+      </div>
+
+    </div><!-- /syncBody -->
+
+    <div class="modal-foot" id="syncFoot">
+      <button class="btn btn-ghost" onclick="closeSyncModal()">ยกเลิก</button>
+      <button class="btn btn-teal" onclick="startSync()"><i class="fas fa-rotate"></i> เริ่ม Sync</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<div id="loading"><div class="spin"></div><div style="font-size:13px;color:var(--muted)">กำลังดำเนินการ...</div></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// SUPABASE CONFIG  ← ยิงตรงจากหน้าเว็บ ไม่ผ่าน GAS
+// ══════════════════════════════════════════════════════
+const SB_URL = 'https://gqkhttjvkmvgjwlpwqbp.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdxa2h0dGp2a212Z2p3bHB3cWJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5NjE4ODgsImV4cCI6MjA5MzUzNzg4OH0.PCRBibCaJ1pPLuzLj_aKOl8V6rNSvZnIf1Ga3SBKWcY';
+
+// Supabase REST helper — เร็ว < 100ms ทุก request
+async function sbFetch(path, opts = {}) {
+  const res = await fetch(SB_URL + '/rest/v1/' + path, {
+    headers: {
+      'apikey': SB_KEY,
+      'Authorization': 'Bearer ' + SB_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': opts.prefer || 'return=representation',
+      ...opts.headers
+    },
+    method: opts.method || 'GET',
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err);
+  }
+  // HEAD / DELETE อาจไม่มี body
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+// ── STATE ─────────────────────────────────────────────
+const DELETE_PASSWORD = '0809212008';
+const CATS = ['ครุภัณฑ์สำนักงาน','ครุภัณฑ์คอมพิวเตอร์','ครุภัณฑ์การศึกษา',
+              'ครุภัณฑ์งานบ้านงานครัว','ครุภัณฑ์ยานพาหนะ','ครุภัณฑ์ไฟฟ้าและวิทยุ',
+              'ครุภัณฑ์โฆษณาและเผยแพร่','ครุภัณฑ์กีฬา','ครุภัณฑ์วิทยาศาสตร์','อื่นๆ'];
+
+let allAssets = [], curPage = 1;
+const PG = 15;
+let editId = null;
+let currentUser = localStorage.getItem('rtec_user') || '';
+let deleteTarget = { id: null, code: null, name: '' };
+let searchTimer = null;
+
+// ── INIT ──────────────────────────────────────────────
+window.addEventListener('load', () => {
+  applyUser();
+  fillCatSelects();
+  loadDashboard();
+  initTodayDate();
+});
+
+function initTodayDate() {
+  document.getElementById('f_date').value = new Date().toISOString().split('T')[0];
+}
+
+// ── USER ──────────────────────────────────────────────
+function applyUser() {
+  document.getElementById('userNameSb').textContent = currentUser || 'ตั้งชื่อผู้ใช้งาน';
+  document.getElementById('userAvatar').textContent = currentUser ? currentUser.charAt(0) : '?';
+  const rec = document.getElementById('f_rec');
+  if (rec) rec.value = currentUser;
+}
+function setUser() {
+  const n = prompt('ชื่อผู้ใช้งาน:', currentUser);
+  if (n !== null && n.trim()) {
+    currentUser = n.trim();
+    localStorage.setItem('rtec_user', currentUser);
+    applyUser();
+    toast('s', 'ตั้งชื่อผู้ใช้: ' + currentUser);
+  }
+}
+
+// ── CATEGORIES ────────────────────────────────────────
+function fillCatSelects() {
+  const f = document.getElementById('f_cat');
+  f.innerHTML = '<option value="">— เลือกประเภท —</option>';
+  CATS.forEach(c => f.innerHTML += `<option value="${c}">${c}</option>`);
+  const fc = document.getElementById('fCat');
+  fc.innerHTML = '<option value="all">ทุกประเภท</option>';
+  CATS.forEach(c => fc.innerHTML += `<option value="${c}">${c}</option>`);
+}
+
+// ── PAGE NAV ──────────────────────────────────────────
+const TITLES = { dashboard:'ภาพรวมทรัพย์สิน', assets:'รายการทรัพย์สิน', add:'เพิ่มทรัพย์สิน', log:'บันทึกกิจกรรม' };
+function goPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  document.getElementById('tbTitle').textContent = TITLES[p] || p;
+  document.querySelectorAll('.nav-link').forEach(el => {
+    if (el.getAttribute('onclick') && el.getAttribute('onclick').includes("'" + p + "'")) el.classList.add('active');
+  });
+  if (p === 'dashboard') loadDashboard();
+  if (p === 'assets') loadAssets();
+  if (p === 'log') loadLog();
+  if (p === 'add' && !editId) {
+    document.getElementById('formHeading').innerHTML = '<i class="fas fa-circle-plus"></i> เพิ่มทรัพย์สินใหม่';
+    resetForm();
+  }
+}
+
+// ── DASHBOARD (คำนวณจากข้อมูล Supabase) ─────────────
+async function loadDashboard() {
+  try {
+    // ดึงข้อมูลรวมจาก Supabase โดยตรง (เร็ว!)
+    const data = await sbFetch('assets?select=status,category,location,price&order=id.desc');
+    let total = 0, active = 0, broken = 0, disposed = 0, totalValue = 0;
+    const catMap = {}, locMap = {};
+    (data || []).forEach(a => {
+      total++;
+      totalValue += parseFloat(a.price) || 0;
+      if (a.status === 'ใช้งาน') active++;
+      else if (a.status === 'ชำรุด') broken++;
+      else if (a.status === 'จำหน่ายแล้ว') disposed++;
+      const cat = a.category || 'ไม่ระบุ';
+      catMap[cat] = (catMap[cat] || 0) + 1;
+      const loc = a.location || 'ไม่ระบุ';
+      locMap[loc] = (locMap[loc] || 0) + 1;
+    });
+    document.getElementById('sTotal').textContent    = total;
+    document.getElementById('sActive').textContent   = active;
+    document.getElementById('sBroken').textContent   = broken;
+    document.getElementById('sDisposed').textContent = disposed;
+    document.getElementById('sValue').textContent    = fmtMoney(totalValue);
+    renderBars('catChart', catMap, '');
+    renderBars('locChart', locMap, 'teal');
+  } catch(e) { toast('e', 'โหลด Dashboard ล้มเหลว: ' + e.message); }
+}
+
+function renderBars(id, data, cls) {
+  const el = document.getElementById(id);
+  const sorted = Object.entries(data).sort((a,b) => b[1]-a[1]).slice(0,8);
+  const max = sorted[0] ? sorted[0][1] : 1;
+  if (!sorted.length) { el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px">ยังไม่มีข้อมูล</div>'; return; }
+  el.innerHTML = sorted.map(([lbl,v]) => `
+    <div class="bar-row">
+      <div class="bar-lbl" title="${lbl}">${lbl}</div>
+      <div class="bar-track"><div class="bar-fill ${cls}" style="width:${(v/max*100).toFixed(1)}%"></div></div>
+      <div class="bar-val">${v}</div>
+    </div>`).join('');
+}
+
+// ── GENERATE ASSET CODE ────────────────────────────────
+async function generateAssetCode() {
+  const yearShort = String(new Date().getFullYear() + 543).slice(-2);
+  const prefix    = yearShort + '/';
+  try {
+    // ดึงรหัสสูงสุดในปีนี้จาก Supabase
+    const data = await sbFetch(`assets?select=asset_code&asset_code=like.${prefix}*&order=id.desc&limit=1`);
+    if (!data || !data.length) return prefix + '1';
+    const last = data[0].asset_code; // เช่น "69/30"
+    const num  = parseInt(last.split('/')[1]) || 0;
+    return prefix + (num + 1);
+  } catch(e) {
+    // fallback: ใช้ timestamp
+    return prefix + Date.now().toString().slice(-4);
+  }
+}
+
+// ── LOAD ASSETS ────────────────────────────────────────
+async function loadAssets() {
+  loading(true);
+  try {
+    const q       = document.getElementById('q').value.trim();
+    const status  = document.getElementById('fStatus').value;
+    const cat     = document.getElementById('fCat').value;
+
+    // สร้าง query string สำหรับ Supabase REST
+    let params = 'assets?select=*&order=id.desc';
+    if (status !== 'all') params += `&status=eq.${encodeURIComponent(status)}`;
+    if (cat    !== 'all') params += `&category=eq.${encodeURIComponent(cat)}`;
+    if (q) {
+      // Supabase ilike สำหรับ search (case-insensitive)
+      params += `&or=(name.ilike.*${encodeURIComponent(q)}*,asset_code.ilike.*${encodeURIComponent(q)}*,location.ilike.*${encodeURIComponent(q)}*,source.ilike.*${encodeURIComponent(q)}*)`;
+    }
+
+    const data = await sbFetch(params);
+    allAssets  = data || [];
+    curPage    = 1;
+    renderTable();
+  } catch(e) {
+    toast('e', 'โหลดรายการล้มเหลว: ' + e.message);
+  } finally { loading(false); }
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadAssets, 350);
+}
+
+// ── RENDER TABLE ──────────────────────────────────────
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  const start = (curPage - 1) * PG;
+  const slice = allAssets.slice(start, start + PG);
+  if (!slice.length) {
+    tbody.innerHTML = `<tr><td colspan="11"><div class="empty"><i class="fas fa-box-open"></i><h3>ไม่พบทรัพย์สิน</h3><p>ลองเปลี่ยนคำค้นหาหรือตัวกรอง</p></div></td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map((a,i) => `
+      <tr>
+        <td style="color:var(--muted);font-size:12px">${start+i+1}</td>
+        <td><span class="id-chip">${a.asset_code}</span></td>
+        <td>
+          <div class="asset-name">${a.name}</div>
+          ${a.responsible ? `<div class="asset-sub"><i class="fas fa-user" style="font-size:10px"></i>${a.responsible}</div>` : ''}
+        </td>
+        <td style="font-size:12.5px">${a.category||'—'}</td>
+        <td><div class="asset-sub"><i class="fas fa-location-dot" style="color:var(--red2)"></i>${a.location||'—'}</div></td>
+        <td style="font-weight:700;color:var(--navy)">${a.price ? fmtMoney(a.price) : '—'}</td>
+        <td style="font-size:12px;color:var(--muted)">${a.acquired_date ? fmtDateTH(a.acquired_date) : '—'}</td>
+        <td>${badgeCond(a.condition)}</td>
+        <td>${badgeStat(a.status)}</td>
+        <td style="font-size:12px;color:var(--muted)">${a.recorder||'—'}</td>
+        <td>
+          <div style="display:flex;gap:5px">
+            <button class="btn btn-ghost btn-icon btn-sm" onclick='viewDetail(${JSON.stringify(a).replace(/'/g,"&#39;")})' title="ดูรายละเอียด"><i class="fas fa-eye" style="color:var(--navy3)"></i></button>
+            <button class="btn btn-ghost btn-icon btn-sm" onclick='editAsset(${JSON.stringify(a).replace(/'/g,"&#39;")})' title="แก้ไข"><i class="fas fa-pen" style="color:var(--teal)"></i></button>
+            <button class="btn btn-ghost btn-icon btn-sm" onclick="openDeleteModal(${a.id},'${a.asset_code}','${a.name.replace(/'/g,"\\'")}')" title="จำหน่าย"><i class="fas fa-trash" style="color:var(--red2)"></i></button>
+          </div>
+        </td>
+      </tr>`).join('');
+  }
+
+  const total = allAssets.length;
+  const pages = Math.ceil(total / PG);
+  document.getElementById('pgInfo').textContent = total
+    ? `แสดง ${start+1}–${Math.min(start+PG,total)} จาก ${total} รายการ`
+    : 'ไม่พบข้อมูล';
+  const pb = document.getElementById('pgBtns');
+  pb.innerHTML = '';
+  for (let p=1; p<=pages; p++) {
+    const b = document.createElement('button');
+    b.className = 'pager-btn' + (p===curPage?' active':'');
+    b.textContent = p;
+    b.onclick = () => { curPage = p; renderTable(); };
+    pb.appendChild(b);
+  }
+}
+
+// ── VIEW DETAIL ────────────────────────────────────────
+function viewDetail(a) {
+  const img = a.image_url ? `<img src="${a.image_url}" style="width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);margin-bottom:18px" onerror="this.style.display='none'">` : '';
+  document.getElementById('detailBody').innerHTML = img + `
+    <div class="dg">
+      <div class="di"><label>รหัสทรัพย์สิน</label><p><span class="id-chip">${a.asset_code}</span></p></div>
+      <div class="di"><label>ชื่ออุปกรณ์</label><p>${a.name}</p></div>
+      <div class="di"><label>ประเภท</label><p>${a.category||'—'}</p></div>
+      <div class="di"><label>ได้มาจาก</label><p>${a.source||'—'}</p></div>
+      <div class="di"><label>ราคา</label><p style="font-weight:700;color:var(--navy)">${a.price?fmtMoney(a.price)+' บาท':'—'}</p></div>
+      <div class="di"><label>ใช้ที่ไหน</label><p>${a.location||'—'}</p></div>
+      <div class="di"><label>วันที่ได้มา</label><p>${a.acquired_date?fmtDateTH(a.acquired_date):'—'}</p></div>
+      <div class="di"><label>สภาพ</label><p>${badgeCond(a.condition)}</p></div>
+      <div class="di"><label>ผู้รับผิดชอบ</label><p>${a.responsible||'—'}</p></div>
+      <div class="di"><label>ผู้บันทึก</label><p>${a.recorder||'—'}</p></div>
+      <div class="di"><label>วันที่บันทึก</label><p>${a.created_at?fmtDateTH(a.created_at):'—'}</p></div>
+      <div class="di"><label>สถานะ</label><p>${badgeStat(a.status)}</p></div>
+      <div class="di" style="grid-column:1/-1"><label>หมายเหตุ</label><p>${a.notes||'—'}</p></div>
+      ${a.doc_url?`<div class="di" style="grid-column:1/-1"><label>เอกสารอ้างอิง</label><p><a href="${a.doc_url}" target="_blank" style="color:var(--navy3)"><i class="fas fa-arrow-up-right-from-square"></i> เปิดเอกสาร</a></p></div>`:''}
+    </div>`;
+  document.getElementById('detailEditBtn').onclick = () => { closeOverlay('modalDetail'); editAsset(a); };
+  openOverlay('modalDetail');
+}
+
+// ── SAVE ASSET ────────────────────────────────────────
+async function saveAsset() {
+  const name = document.getElementById('f_name').value.trim();
+  const cat  = document.getElementById('f_cat').value;
+  const loc  = document.getElementById('f_loc').value.trim();
+  if (!name) { toast('w','กรุณาระบุชื่ออุปกรณ์'); return; }
+  if (!cat)  { toast('w','กรุณาเลือกประเภท'); return; }
+  if (!loc)  { toast('w','กรุณาระบุสถานที่'); return; }
+
+  const rec = document.getElementById('f_rec').value.trim() || currentUser || 'ไม่ระบุ';
+  loading(true);
+
+  try {
+    // อัปโหลดรูปก่อน (ถ้ามี) — ยังใช้ GAS สำหรับ Drive upload
+    const imgFile = document.getElementById('f_img').files[0];
+    let imgUrl = document.getElementById('f_imgUrl').value;
+    if (imgFile) {
+      imgUrl = await uploadImageViaGAS(imgFile);
+    }
+
+    const payload = {
+      name,
+      category:      cat,
+      source:        document.getElementById('f_source').value.trim(),
+      price:         parseFloat(document.getElementById('f_price').value) || 0,
+      location:      loc,
+      acquired_date: document.getElementById('f_date').value || null,
+      condition:     document.getElementById('f_cond').value,
+      status:        document.getElementById('f_status').value,
+      responsible:   document.getElementById('f_resp').value.trim(),
+      recorder:      rec,
+      notes:         document.getElementById('f_notes').value.trim(),
+      image_url:     imgUrl || null,
+      doc_url:       document.getElementById('f_doc').value.trim() || null,
+    };
+
+    if (editId) {
+      // UPDATE
+      await sbFetch(`assets?id=eq.${editId}`, { method:'PATCH', body: payload });
+      await logAction(rec, 'แก้ไขทรัพย์สิน', payload.asset_code || editId, 'แก้ไข: ' + name);
+      toast('s', 'อัปเดตสำเร็จ!');
+    } else {
+      // INSERT — สร้างรหัสก่อน
+      payload.asset_code = await generateAssetCode();
+      await sbFetch('assets', { method:'POST', body: payload, prefer:'return=minimal' });
+      await logAction(rec, 'เพิ่มทรัพย์สิน', payload.asset_code, 'เพิ่ม: ' + name);
+      toast('s', 'บันทึก ' + payload.asset_code + ' สำเร็จ!');
+    }
+
+    editId = null;
+    resetForm();
+    goPage('assets');
+  } catch(e) {
+    toast('e', 'บันทึกล้มเหลว: ' + e.message);
+  } finally { loading(false); }
+}
+
+// ── EDIT ──────────────────────────────────────────────
+function editAsset(a) {
+  editId = a.id;
+  document.getElementById('formHeading').innerHTML = '<i class="fas fa-pen"></i> แก้ไขทรัพย์สิน — ' + a.asset_code;
+  document.getElementById('f_name').value    = a.name;
+  document.getElementById('f_cat').value     = a.category || '';
+  document.getElementById('f_source').value  = a.source   || '';
+  document.getElementById('f_price').value   = a.price    || '';
+  document.getElementById('f_loc').value     = a.location || '';
+  document.getElementById('f_date').value    = a.acquired_date || '';
+  document.getElementById('f_cond').value    = a.condition || 'ดี';
+  document.getElementById('f_status').value  = a.status   || 'ใช้งาน';
+  document.getElementById('f_resp').value    = a.responsible || '';
+  document.getElementById('f_rec').value     = a.recorder || currentUser || '';
+  document.getElementById('f_notes').value   = a.notes    || '';
+  document.getElementById('f_imgUrl').value  = a.image_url || '';
+  document.getElementById('f_doc').value     = a.doc_url  || '';
+  if (a.image_url) { const p = document.getElementById('imgPreview'); p.src=a.image_url; p.style.display='block'; }
+  goPage('add');
+}
+
+// ── DELETE WITH PASSWORD ──────────────────────────────
+function openDeleteModal(id, code, name) {
+  deleteTarget = { id, code, name };
+  document.getElementById('pwdAssetName').textContent = '"' + name + '"';
+  document.getElementById('pwdInput').value = '';
+  document.getElementById('pwdErr').textContent = '';
+  openOverlay('modalPwd');
+  setTimeout(() => document.getElementById('pwdInput').focus(), 200);
+}
+
+function togglePwd() {
+  const inp = document.getElementById('pwdInput');
+  const eye = document.getElementById('pwdEye');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  eye.className = inp.type === 'password' ? 'fas fa-eye' : 'fas fa-eye-slash';
+}
+
+async function confirmDelete() {
+  const pwd = document.getElementById('pwdInput').value;
+  if (!pwd) { document.getElementById('pwdErr').textContent = '⚠ กรุณาใส่รหัสผ่าน'; return; }
+  if (pwd !== DELETE_PASSWORD) {
+    document.getElementById('pwdErr').textContent = '❌ รหัสผ่านไม่ถูกต้อง';
+    document.getElementById('pwdInput').value = '';
+    document.getElementById('pwdInput').focus();
+    return;
+  }
+  loading(true);
+  try {
+    await sbFetch(`assets?id=eq.${deleteTarget.id}`, {
+      method: 'PATCH',
+      body: { status: 'จำหน่ายแล้ว' }
+    });
+    await logAction(currentUser, 'จำหน่ายทรัพย์สิน', deleteTarget.code, 'ทำเครื่องหมายจำหน่าย: ' + deleteTarget.code);
+    closeOverlay('modalPwd');
+    toast('s', 'ทำเครื่องหมายจำหน่าย ' + deleteTarget.code + ' สำเร็จ!');
+    loadAssets();
+  } catch(e) {
+    toast('e', 'เกิดข้อผิดพลาด: ' + e.message);
+  } finally { loading(false); }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('modalPwd').classList.contains('open')) confirmDelete();
+});
+
+// ── RESET FORM ────────────────────────────────────────
+function resetForm() {
+  editId = null;
+  ['f_name','f_source','f_price','f_loc','f_resp','f_notes','f_imgUrl','f_doc']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f_cat').value = '';
+  document.getElementById('f_cond').value = 'ดี';
+  document.getElementById('f_status').value = 'ใช้งาน';
+  document.getElementById('f_rec').value = currentUser || '';
+  document.getElementById('f_img').value = '';
+  const p = document.getElementById('imgPreview'); p.src=''; p.style.display='none';
+  initTodayDate();
+}
+
+// ── IMAGE UPLOAD (ยังใช้ GAS Drive) ──────────────────
+async function uploadImageViaGAS(file) {
+  return new Promise((resolve) => {
+    if (file.size > 5*1024*1024) { toast('w','ไฟล์ใหญ่เกิน 5MB'); resolve(''); return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      const b64 = e.target.result.split(',')[1];
+      google.script.run
+        .withSuccessHandler(r => resolve(r.success ? r.url : ''))
+        .withFailureHandler(() => resolve(''))
+        .uploadImageToDrive(b64, 'asset_'+Date.now()+'_'+file.name, file.type);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function previewImg(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => { const p=document.getElementById('imgPreview'); p.src=e.target.result; p.style.display='block'; };
+  reader.readAsDataURL(file);
+}
+
+// ── ACTIVITY LOG (บันทึกลง Supabase) ─────────────────
+async function logAction(user, action, assetCode, detail) {
+  try {
+    await sbFetch('activity_log', {
+      method: 'POST',
+      body: { username: user||'ไม่ระบุ', action, asset_code: assetCode, detail },
+      prefer: 'return=minimal'
+    });
+  } catch(e) { console.warn('log error:', e.message); }
+}
+
+async function loadLog() {
+  document.getElementById('logWrap').innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted)"><i class="fas fa-spinner fa-spin"></i> กำลังโหลด...</div>';
+  try {
+    const logs = await sbFetch('activity_log?select=*&order=log_date.desc&limit=100');
+    if (!logs || !logs.length) {
+      document.getElementById('logWrap').innerHTML = '<div class="empty"><i class="fas fa-inbox"></i><h3>ยังไม่มีบันทึกกิจกรรม</h3></div>';
+      return;
+    }
+    const colors = { 'เพิ่มทรัพย์สิน':'var(--teal)', 'แก้ไขทรัพย์สิน':'var(--navy3)', 'จำหน่ายทรัพย์สิน':'var(--red2)' };
+    document.getElementById('logWrap').innerHTML = logs.map(l => `
+      <div class="log-item">
+        <div class="log-dot" style="background:${colors[l.action]||'var(--muted)'}"></div>
+        <div class="log-info" style="flex:1">
+          <h4>${l.action} <span style="font-weight:400;font-size:11.5px;color:var(--muted)">— ${l.username}</span></h4>
+          <p>${l.detail} &nbsp;•&nbsp; <span class="id-chip" style="font-size:10.5px">${l.asset_code}</span> &nbsp;•&nbsp; ${fmtDateTH(l.log_date)}</p>
+        </div>
+      </div>`).join('');
+  } catch(e) { toast('e','โหลด Log ล้มเหลว: ' + e.message); }
+}
+
+// ── EXPORT EXCEL จาก SUPABASE โดยตรง (ไม่ผ่าน GAS) ──
+async function exportExcel() {
+  loading(true);
+  toast('i', 'กำลังดึงข้อมูลจาก Supabase...');
+  try {
+    // ดึงข้อมูลทั้งหมดจาก Supabase — ไม่จำกัดจำนวน
+    const data = await sbFetch(
+      'assets?select=asset_code,name,category,source,price,location,acquired_date,' +
+      'condition,responsible,recorder,notes,status,image_url,doc_url,created_at' +
+      '&order=id.asc'
+    );
+
+    if (!data || !data.length) {
+      toast('w', 'ไม่มีข้อมูลใน Supabase'); loading(false); return;
+    }
+
+    // ── แปลงเป็นแถวสำหรับ Excel ──────────────────────
+    const headers = [
+      'รหัสทรัพย์สิน', 'ชื่ออุปกรณ์', 'ประเภท', 'ได้มาจาก',
+      'ราคา (บาท)', 'ใช้ที่ไหน', 'วันที่ได้มา', 'สภาพ',
+      'ผู้รับผิดชอบ', 'ผู้บันทึก', 'หมายเหตุ', 'สถานะ',
+      'รูปภาพ URL', 'เอกสารอ้างอิง', 'วันที่บันทึก'
+    ];
+
+    const rows = data.map(a => [
+      a.asset_code    || '',
+      a.name          || '',
+      a.category      || '',
+      a.source        || '',
+      a.price != null  ? parseFloat(a.price) : 0,
+      a.location      || '',
+      a.acquired_date  ? fmtDateTH(a.acquired_date) : '',
+      a.condition     || '',
+      a.responsible   || '',
+      a.recorder      || '',
+      a.notes         || '',
+      a.status        || '',
+      a.image_url     || '',
+      a.doc_url       || '',
+      a.created_at     ? fmtDateTH(a.created_at) : ''
+    ]);
+
+    // ── สร้าง Workbook ด้วย SheetJS ──────────────────
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: ทรัพย์สิน
+    const wsData = [headers, ...rows];
+    const ws     = XLSX.utils.aoa_to_sheet(wsData);
+
+    // ความกว้างคอลัมน์
+    ws['!cols'] = [
+      {wch:18},{wch:28},{wch:20},{wch:22},{wch:14},{wch:22},
+      {wch:16},{wch:10},{wch:18},{wch:16},{wch:28},{wch:14},
+      {wch:24},{wch:24},{wch:20}
+    ];
+
+    // จัด style header (SheetJS free ไม่รองรับ style ตรงๆ ใช้ freeze แทน)
+    ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+
+    XLSX.utils.book_append_sheet(wb, ws, 'ทรัพย์สิน');
+
+    // Sheet 2: สรุปสถิติ
+    const now    = new Date();
+    const total  = data.length;
+    const active = data.filter(a => a.status === 'ใช้งาน').length;
+    const broken = data.filter(a => a.status === 'ชำรุด').length;
+    const disp   = data.filter(a => a.status === 'จำหน่ายแล้ว').length;
+    const totalV = data.reduce((s, a) => s + (parseFloat(a.price) || 0), 0);
+
+    const wsSummary = XLSX.utils.aoa_to_sheet([
+      ['รายงานสรุปทรัพย์สิน — วิทยาลัยเทคโนโลยีรัชต์ภาคย์'],
+      ['วันที่ออกรายงาน', fmtDateTH(now.toISOString())],
+      ['แหล่งข้อมูล', 'Supabase (ข้อมูลล่าสุด)'],
+      [],
+      ['รายการ', 'จำนวน'],
+      ['ทรัพย์สินทั้งหมด',  total],
+      ['ใช้งานอยู่',         active],
+      ['ชำรุด / รอซ่อม',   broken],
+      ['จำหน่ายแล้ว',       disp],
+      ['มูลค่ารวม (บาท)',   totalV],
+    ]);
+    wsSummary['!cols'] = [{wch:24},{wch:18}];
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'สรุปสถิติ');
+
+    // ── ดาวน์โหลดไฟล์ ─────────────────────────────────
+    const thDate  = fmtDateExport(now);
+    const fileName = 'ทรัพย์สิน_RTEC_Supabase_' + thDate + '.xlsx';
+    XLSX.writeFile(wb, fileName);
+
+    toast('s', `ดาวน์โหลดสำเร็จ ${total} รายการ → ${fileName}`);
+  } catch(e) {
+    toast('e', 'Export ล้มเหลว: ' + e.message);
+  } finally {
+    loading(false);
+  }
+}
+
+// helper: วันที่สำหรับชื่อไฟล์  20680505_1430
+function fmtDateExport(d) {
+  const be = d.getFullYear() + 543;
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mn = String(d.getMinutes()).padStart(2,'0');
+  return `${be}${mm}${dd}_${hh}${mn}`;
+}
+
+// ── SYNC SHEETS → SUPABASE ────────────────────────────
+function openSyncModal() {
+  // reset to step 1
+  document.getElementById('syncStep1').style.display = 'block';
+  document.getElementById('syncStep2').style.display = 'none';
+  document.getElementById('syncStep3').style.display = 'none';
+  document.getElementById('syncPwd').value = '';
+  document.getElementById('syncPwdErr').textContent = '';
+  document.getElementById('syncFoot').innerHTML = `
+    <button class="btn btn-ghost" onclick="closeSyncModal()">ยกเลิก</button>
+    <button class="btn btn-teal" onclick="startSync()"><i class="fas fa-rotate"></i> เริ่ม Sync</button>`;
+  openOverlay('modalSync');
+  setTimeout(() => document.getElementById('syncPwd').focus(), 200);
+}
+
+function closeSyncModal() {
+  closeOverlay('modalSync');
+}
+
+function toggleSyncPwd() {
+  const inp = document.getElementById('syncPwd');
+  const eye = document.getElementById('syncPwdEye');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  eye.className = inp.type === 'password' ? 'fas fa-eye' : 'fas fa-eye-slash';
+}
+
+function startSync() {
+  const pwd = document.getElementById('syncPwd').value.trim();
+  if (!pwd) { document.getElementById('syncPwdErr').textContent = '⚠ กรุณาใส่รหัสผ่าน'; return; }
+
+  // ── เปลี่ยนไป Step 2 (progress) ──
+  document.getElementById('syncStep1').style.display = 'none';
+  document.getElementById('syncStep2').style.display = 'block';
+  document.getElementById('syncFoot').innerHTML = `<span style="font-size:12px;color:var(--muted)"><i class="fas fa-spinner fa-spin"></i> กำลัง Sync โปรดรอสักครู่...</span>`;
+
+  // reset UI
+  document.getElementById('syncBar').style.width = '0%';
+  document.getElementById('syncTotal').textContent = '0';
+  document.getElementById('syncOk').textContent    = '0';
+  document.getElementById('syncErr').textContent   = '0';
+  document.getElementById('syncStatusText').textContent = 'กำลังอ่านข้อมูลจาก Google Sheets...';
+  document.getElementById('syncLog').innerHTML = '<span class="inf">⏳ กำลังเชื่อมต่อ Google Apps Script...</span>';
+
+  // animate bar (indeterminate ระหว่างรอ)
+  let fakeW = 0;
+  const fakeTimer = setInterval(() => {
+    fakeW = Math.min(fakeW + Math.random() * 4, 85);
+    document.getElementById('syncBar').style.width = fakeW + '%';
+  }, 400);
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      clearInterval(fakeTimer);
+      document.getElementById('syncBar').style.width = '100%';
+
+      // ── เปลี่ยนไป Step 3 (result) ──
+      document.getElementById('syncStep2').style.display = 'none';
+      document.getElementById('syncStep3').style.display = 'block';
+
+      document.getElementById('r_total').textContent = res.total  || 0;
+      document.getElementById('r_ok').textContent    = res.inserted || 0;
+      document.getElementById('r_err').textContent   = res.errors  || 0;
+      document.getElementById('syncResultMsg').textContent = res.message || '';
+
+      const icon  = document.getElementById('syncResultIcon');
+      const title = document.getElementById('syncResultTitle');
+      if (res.success) {
+        icon.className  = 'fas fa-circle-check';
+        icon.style.color = 'var(--teal)';
+        title.textContent = '🎉 Sync สำเร็จทั้งหมด!';
+        toast('s', 'Sync สำเร็จ ' + (res.inserted||0) + ' รายการ');
+      } else if (res.errors > 0 && res.inserted > 0) {
+        icon.className  = 'fas fa-circle-exclamation';
+        icon.style.color = 'var(--gold)';
+        title.textContent = '⚠️ Sync สำเร็จบางส่วน';
+        toast('w', res.message);
+      } else {
+        icon.className  = 'fas fa-circle-xmark';
+        icon.style.color = 'var(--red2)';
+        title.textContent = '❌ Sync ล้มเหลว';
+        toast('e', res.message || 'Sync ล้มเหลว');
+      }
+
+      // แสดง log
+      const logEl = document.getElementById('syncLog3');
+      if (res.messages && res.messages.length) {
+        logEl.innerHTML = res.messages.map(m => {
+          const cls = m.startsWith('❌') ? 'err' : m.startsWith('⚠') ? 'warn' : '';
+          return `<div class="${cls}">${m}</div>`;
+        }).join('');
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      // footer ใหม่
+      document.getElementById('syncFoot').innerHTML = `
+        <button class="btn btn-ghost" onclick="closeSyncModal()">ปิด</button>
+        <button class="btn btn-teal" onclick="openSyncModal()"><i class="fas fa-rotate"></i> Sync อีกครั้ง</button>`;
+
+      // รีโหลดรายการ
+      if (res.inserted > 0) loadAssets();
+    })
+    .withFailureHandler(function(e) {
+      clearInterval(fakeTimer);
+      document.getElementById('syncStep2').style.display = 'none';
+      document.getElementById('syncStep3').style.display = 'block';
+
+      const icon = document.getElementById('syncResultIcon');
+      icon.className = 'fas fa-circle-xmark'; icon.style.color = 'var(--red2)';
+      document.getElementById('syncResultTitle').textContent = '❌ เกิดข้อผิดพลาด';
+      document.getElementById('syncResultMsg').textContent   = e.message;
+      document.getElementById('r_total').textContent = '—';
+      document.getElementById('r_ok').textContent    = '0';
+      document.getElementById('r_err').textContent   = '—';
+      document.getElementById('syncLog3').innerHTML  = `<span class="err">Error: ${e.message}</span>`;
+
+      document.getElementById('syncFoot').innerHTML = `
+        <button class="btn btn-ghost" onclick="closeSyncModal()">ปิด</button>
+        <button class="btn btn-teal" onclick="openSyncModal()"><i class="fas fa-rotate"></i> ลองใหม่</button>`;
+      toast('e', 'Sync ล้มเหลว: ' + e.message);
+    })
+    .syncSheetsToSupabase(pwd, currentUser || 'ไม่ระบุ');
+}
+
+function openOverlay(id)  { document.getElementById(id).classList.add('open'); }
+function closeOverlay(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(o =>
+  o.addEventListener('click', e => { if (e.target===o) o.classList.remove('open'); }));
+
+// ── TOAST ─────────────────────────────────────────────
+function toast(type, msg) {
+  const icons = {s:'fa-circle-check',e:'fa-circle-xmark',i:'fa-circle-info',w:'fa-triangle-exclamation'};
+  const el = document.createElement('div');
+  el.className='toast '+type;
+  el.innerHTML=`<i class="fas ${icons[type]||icons.i}"></i><span>${msg}</span>`;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+// ── LOADING ───────────────────────────────────────────
+function loading(v) { document.getElementById('loading').classList.toggle('on', v); }
+
+// ── HELPERS ───────────────────────────────────────────
+function fmtMoney(n) { return parseFloat(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtDateTH(s) {
+  if (!s) return '—';
+  const d = new Date(s); if (isNaN(d)) return s;
+  const m=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return `${d.getDate()} ${m[d.getMonth()]} ${d.getFullYear()+543}`;
+}
+function badgeStat(s) {
+  const m={'ใช้งาน':'b-active','ชำรุด':'b-broken','จำหน่ายแล้ว':'b-disposed'};
+  return `<span class="badge ${m[s]||'b-active'}">${s||'ใช้งาน'}</span>`;
+}
+function badgeCond(c) {
+  const m={'ดี':'b-good','พอใช้':'b-fair','ชำรุด':'b-poor'};
+  return `<span class="badge ${m[c]||'b-good'}">${c||'ดี'}</span>`;
+}
+</script>
+</body>
+</html>
